@@ -129,6 +129,13 @@ func testConn(t *testing.T, disableEPSV bool) {
 		t.Errorf("entry name %q, expected %q", entry.Name, "magic-file")
 	}
 
+	// Without a type fact the entry is not known to be a regular file.
+	entry, err = c.GetEntry("typeless")
+	if assert.NoError(err) {
+		assert.Equal(EntryTypeUnknown, entry.Type)
+		assert.Equal(uint64(42), entry.Size)
+	}
+
 	entry, err = c.GetEntry("multiline-dir")
 	if err != nil {
 		t.Error(err)

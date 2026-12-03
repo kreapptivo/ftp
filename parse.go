@@ -30,7 +30,29 @@ var dirTimeFormats = []string{
 
 // parseRFC3659ListLine parses the style of directory line defined in RFC 3659.
 func parseRFC3659ListLine(line string, _ time.Time, loc *time.Location) (*Entry, error) {
-	return parseNextRFC3659ListLine(line, loc, &Entry{})
+	return parseNextRFC3659ListLine(line, loc, &Entry{Type: EntryTypeUnknown})
+}
+
+// parseRFC3659Type maps the value of a type fact (RFC 3659 section 7.5.1,
+// case independent) to an entry type and, for a symbolic link that names
+// it, the link's target. Only "file" is a regular file: an OS-specific type
+// other than a symbolic link, and any value not defined by the RFC, is
+// EntryTypeUnknown.
+func parseRFC3659Type(value string) (EntryType, string) {
+	switch strings.ToLower(value) {
+	case "file":
+		return EntryTypeFile, ""
+	case "dir", "cdir", "pdir":
+		return EntryTypeFolder, ""
+	}
+	// "OS.unix=slink:/target" (RFC 3659 section 7.7.4) and "OS.unix=symlink"
+	// (ProFTPD's default)
+	kind, target, _ := strings.Cut(value, ":")
+	switch strings.ToLower(kind) {
+	case "os.unix=slink", "os.unix=symlink":
+		return EntryTypeLink, target
+	}
+	return EntryTypeUnknown, ""
 }
 
 func parseNextRFC3659ListLine(line string, loc *time.Location, e *Entry) (*Entry, error) {
@@ -66,12 +88,7 @@ func parseNextRFC3659ListLine(line string, loc *time.Location, e *Entry) (*Entry
 				return nil, err
 			}
 		case "type":
-			switch strings.ToLower(value) {
-			case "dir", "cdir", "pdir":
-				e.Type = EntryTypeFolder
-			case "file":
-				e.Type = EntryTypeFile
-			}
+			e.Type, e.Target = parseRFC3659Type(value)
 		case "size":
 			if err := e.setSize(value); err != nil {
 				return nil, err

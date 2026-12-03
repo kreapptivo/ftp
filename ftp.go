@@ -31,6 +31,10 @@ const (
 	EntryTypeFile EntryType = iota
 	EntryTypeFolder
 	EntryTypeLink
+	// EntryTypeUnknown is an entry whose type is not known to be one of the
+	// above, such as an MLSD entry with an OS-specific type (a device, a
+	// FIFO) or without a type fact. It must not be treated as a file.
+	EntryTypeUnknown
 )
 
 // TransferType denotes the formats for transferring Entries.
@@ -846,7 +850,7 @@ func (c *ServerConn) GetEntry(path string) (entry *Entry, err error) {
 		return nil, errors.New("invalid response")
 	}
 
-	e := &Entry{}
+	e := &Entry{Type: EntryTypeUnknown}
 	for _, l := range lines[1 : lc-1] {
 		// According to RFC 3659, the entry lines must start with a space when passed over the
 		// control connection. Some servers don't seem to add that space though and some servers
@@ -1228,5 +1232,5 @@ func (r *Response) SetDeadline(t time.Time) error {
 
 // String returns the string representation of EntryType t.
 func (t EntryType) String() string {
-	return [...]string{"file", "folder", "link"}[t]
+	return [...]string{"file", "folder", "link", "unknown"}[t]
 }

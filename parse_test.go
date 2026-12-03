@@ -69,6 +69,13 @@ var listTests = []line{
 	{"TYPE=CDIR; .", ".", 0, EntryTypeFolder, time.Time{}},
 	{"type=Pdir; ..", "..", 0, EntryTypeFolder, time.Time{}},
 	{"Type=FiLe;Size=951; Welcome.MSG", "Welcome.MSG", 951, EntryTypeFile, time.Time{}},
+	// Any other type value is no regular file: a client must not overwrite or
+	// delete it as one. The same holds for an entry without a type fact.
+	{"type=OS.unix=blkdev;size=0; sda", "sda", 0, EntryTypeUnknown, time.Time{}},
+	{"type=OS.unix=fifo; pipe", "pipe", 0, EntryTypeUnknown, time.Time{}},
+	{"type=unknown-to-rfc; odd", "odd", 0, EntryTypeUnknown, time.Time{}},
+	{"type=; empty-type", "empty-type", 0, EntryTypeUnknown, time.Time{}},
+	{"size=951;modify=20150813175250; no-type", "no-type", 951, EntryTypeUnknown, newTime(2015, time.August, 13, 17, 52, 50)},
 
 	// DOS DIR command output
 	{"08-07-15  07:50PM                  718 Post_PRR_20150901_1166_265118_13049.dat", "Post_PRR_20150901_1166_265118_13049.dat", 718, EntryTypeFile, newTime(2015, time.August, 7, 19, 50)},
@@ -91,6 +98,12 @@ var listTests = []line{
 var listTestsSymlink = []symlinkLine{
 	{"lrwxrwxrwx   1 root     other          7 Jan 25 00:17 bin -> usr/bin", "bin", "usr/bin"},
 	{"lrwxrwxrwx    1 0        1001           27 Jul 07  2017 R-3.4.0.pkg -> el-capitan/base/R-3.4.0.pkg", "R-3.4.0.pkg", "el-capitan/base/R-3.4.0.pkg"},
+	// RFC 3659 section 7.7.4 example; ProFTPD with "FactsOptions UseSlink"
+	{"modify=20150813175250;perm=adfr;type=OS.unix=slink:/foobar;unique=1; link", "link", "/foobar"},
+	// ProFTPD's default form, without a target
+	{"modify=20150813175250;perm=adfr;type=OS.unix=symlink;unique=1; link", "link", ""},
+	// os-name and os-kind are case independent; the target keeps its case
+	{"Type=OS.Unix=SLink:/Foo/Bar; Link", "Link", "/Foo/Bar"},
 }
 
 // Not supported, we expect a specific error message
