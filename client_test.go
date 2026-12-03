@@ -487,3 +487,49 @@ func TestDialWithDialer(t *testing.T) {
 
 	assert.Equal(t, true, dialerCalled)
 }
+
+func TestFeatures(t *testing.T) {
+	mock, c := openConn(t, "127.0.0.1")
+	assert.NoError(t, c.Login("anonymous", "anonymous"))
+
+	features := c.Features()
+	assert.Contains(t, features, "MLST")
+	assert.Contains(t, features, "EPSV")
+	assert.NotContains(t, features, "MDTM")
+
+	// The result is a copy: changing it does not change the connection's view.
+	features["MDTM"] = ""
+	assert.NotContains(t, c.Features(), "MDTM")
+
+	assert.NoError(t, c.Quit())
+	mock.Wait()
+}
+
+func TestQuote(t *testing.T) {
+	mock, c := openConn(t, "127.0.0.1")
+	assert.NoError(t, c.Login("anonymous", "anonymous"))
+
+	code, msg, err := c.Quote("NOOP")
+	if assert.NoError(t, err) {
+		assert.Equal(t, StatusCommandOK, code)
+		assert.Equal(t, "NOOP ok.", msg)
+	}
+
+	// A negative reply is no error: the caller reads the code.
+	code, msg, err = c.Quote("XYZZY")
+	if assert.NoError(t, err) {
+		assert.Equal(t, StatusBadCommand, code)
+		assert.Equal(t, "Unknown command XYZZY.", msg)
+	}
+
+	// The command is sent as given, not as a format string.
+	_, _, err = c.Quote("SITE 100%d")
+	assert.NoError(t, err)
+	assert.Equal(t, "SITE 100%d", mock.lastFull)
+
+	_, _, err = c.Quote("NOOP\r\nDELE file")
+	assert.Equal(t, ErrInvalidCommand, err)
+
+	assert.NoError(t, c.Quit())
+	mock.Wait()
+}
