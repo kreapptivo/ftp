@@ -1168,6 +1168,29 @@ func (c *ServerConn) Walk(root string) *Walker {
 	return w
 }
 
+// Features returns the features the server announced in its reply to FEAT
+// during Login (RFC 2389): the feature name, such as "MLST" or "EPSV", maps
+// to the rest of its line, such as "type*;size*;modify*;" ("" when there is
+// none). It is empty before Login and when the server does not support FEAT.
+// The map is a copy.
+func (c *ServerConn) Features() map[string]string {
+	features := make(map[string]string, len(c.features))
+	for name, desc := range c.features {
+		features[name] = desc
+	}
+	return features
+}
+
+// Quote sends command as it is, as one line on the control connection, and
+// returns the server's reply code and message. A negative reply is no error:
+// err is set only when the command contains CR or LF (ErrInvalidCommand) or
+// the control connection fails. Quote is for commands that use no data
+// connection, such as SITE or STAT; a command that changes the state of the
+// connection (such as TYPE, PROT or REST) can confuse later calls.
+func (c *ServerConn) Quote(command string) (int, string, error) {
+	return c.cmd(-1, "%s", command)
+}
+
 // NoOp issues a NOOP FTP command.
 // NOOP has no effects and is usually used to prevent the remote FTP server to
 // close the otherwise idle connection.
